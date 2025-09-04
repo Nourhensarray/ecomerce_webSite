@@ -1,0 +1,150 @@
+import React, { useState } from "react";
+
+
+
+export default function Contact() {
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    subject: '',
+    message: '',
+    rating: 0,
+  });
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleRatingChange = (newRating) => {
+    setFormData(prev => ({ ...prev, rating: newRating }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (formData.rating === 0) {
+      alert("Veuillez sélectionner une note avant de soumettre.");
+      return;
+    }
+
+    try {
+      const response = await fetch('http://localhost:8080/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      const message = await response.text();
+      setSuccessMsg(message);
+    } catch (error) {
+      console.error('Erreur lors de l’envoi :', error);
+    }
+  };
+
+  return (
+    <>
+      {successMsg && (
+        <div className="alert alert-success text-center fixed-success-alert" role="alert">
+          {successMsg}
+        </div>
+      )}
+
+      <section id="page-header" className="contact-header">
+        <h2># Parlons-en</h2>
+        <p>Nous aimons avoir de vos nouvelles !</p>
+      </section>
+
+      <section id="contact-details" className="section-p1">
+        <div className="details">
+          <span>PRENEZ CONTACT</span>
+          <h2>Visitez l’une de nos agences ou contactez-nous dès aujourd’hui</h2>
+          <h3>Siège Social</h3>
+          <ul>
+            <li>
+              <i className="fal fa-map"></i>
+              <p>Sfax Sakiet Ezzit Cité Ons</p>
+            </li>
+            <li>
+              <i className="far fa-envelope"></i>
+              <p>e-buy@gmail.com</p>
+            </li>
+            <li>
+              <i className="far fa-clock"></i>
+              <p>Du lundi au samedi de 9h à 17h</p>
+            </li>
+            <li>
+              <i className="fas fa-phone-alt"></i>
+              <p>+216 75 257 666 / +216 22 758 758</p>
+            </li>
+          </ul>
+        </div>
+        <div className="map">
+          <iframe
+            title="map"
+            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d26199.302529131484!2d10.751237849999999!3d34.8332845!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x1301d178960275ed%3A0x6c5e4825a638cdc7!2sCit%C3%A9%20Ons%2C%20Sakiet%20Ezzit!5e0!3m2!1sfr!2stn!4v1713368241290!5m2!1sfr!2stn"
+            width="600"
+            height="450"
+            style={{ border: 0 }}
+            allowFullScreen
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
+          ></iframe>
+        </div>
+      </section>
+
+      <section id="form-details">
+        <form onSubmit={handleSubmit}>
+          <span>Laissez un message</span>
+          <h2>Nous aimons avoir de vos nouvelles</h2>
+          <input type="text" name="name" placeholder="Votre nom" onChange={handleChange} />
+          <input type="email" name="email" placeholder="E-mail" onChange={handleChange} />
+          <input type="text" name="subject" placeholder="Sujet" onChange={handleChange} />
+          <textarea name="message" placeholder="Votre message" onChange={handleChange}></textarea>
+
+          <p style={{ marginTop: '10px' }}>Comment évalueriez-vous votre expérience sur notre site&nbsp;?</p>
+          <div className="star-rating" style={{ margin: '10px 0' }}>
+            {[1, 2, 3, 4, 5].map((star) => (
+              <span
+                key={star}
+                onClick={() => handleRatingChange(star)}
+                style={{
+                  fontSize: '24px',
+                  color: star <= formData.rating ? 'gold' : 'gray',
+                  cursor: 'pointer',
+                  marginRight: '5px'
+                }}
+              >
+                ★
+              </span>
+            ))}
+          </div>
+
+          <button className="normal" type="submit">Envoyer</button>
+        </form>
+
+        <div className="people">
+          <img src="/assets/aya.png" alt="Ben Salem Aya" />
+          <p>
+            <span>Ben Salem Aya</span>
+            <br />
+            Étudiante en ingénierie à l'ISIMS
+            <br />
+            Téléphone : +216 97 854 263
+            <br />
+            Email : ayab4800@gmail.com
+          </p>
+          <img src="/assets/nourhen.jpg" alt="Nourhen Sarray" />
+          <p>
+            <span>Nourhen Sarray</span>
+            <br />
+            Étudiante en ingénierie à l'ISIMS
+            <br />
+            Téléphone : +216 26 648 004
+            <br />
+            Email : nourhen2021sarray@gmail.com
+          </p>
+        </div>
+      </section>
+    </>
+  );
+}
