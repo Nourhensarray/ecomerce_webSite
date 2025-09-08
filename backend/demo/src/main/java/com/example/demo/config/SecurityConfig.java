@@ -63,14 +63,15 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/client/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/blogs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/orders/**").permitAll() // <--- ici
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client/forgot-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client/reset-password").permitAll()
 
-                        // Exemples d’API protégées
+                        // API protégées
                         .requestMatchers("/api/cart/**").authenticated()
 
-                        // Le reste nécessite une auth
+                        // Le reste nécessite auth
                         .anyRequest().authenticated())
 
                 /* Ajout du filtre JWT avant UsernamePasswordAuthenticationFilter */

@@ -36,6 +36,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
+        String path = request.getServletPath();
+
+        // Routes publiques à ignorer
+        if (path.startsWith("/api/products")
+                || path.startsWith("/api/blogs")
+                || path.startsWith("/api/client")
+                || path.startsWith("/api/orders/admin")) {
+            // <-- ajoute ici /api/orders
+            System.out.println("[JWT] Public route bypassed: " + path);
+            filterChain.doFilter(request, response);
+            return;
+        }
+
         String authHeader = request.getHeader("Authorization");
         System.out.println("Authorization header = " + authHeader);
 
@@ -43,13 +56,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             String token = authHeader.substring(7);
 
             try {
+
                 String email = jwtUtil.extractUsername(token);
                 System.out.println("Email from JWT = " + email);
 
-                // Pas déjà authentifié ?
-                if (email != null &&
-                        SecurityContextHolder.getContext().getAuthentication() == null) {
-
+                if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                     client user = clientRepo.findByEmail(email).orElse(null);
                     if (user == null) {
                         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User not found");
@@ -60,26 +71,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
                         return;
                     }
+
                     if (blacklistService.isBlacklisted(token)) {
                         response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token revoked");
                         return;
                     }
 
-                    /* ---------- 1. Construire les authorities ---------- */
-                    // Ici on met un rôle simple "CLIENT" ; adapte selon ta base :
                     List<SimpleGrantedAuthority> auths = List.of(new SimpleGrantedAuthority("ROLE_CLIENT"));
-
-                    /* ---------- 2. Créer le token d'authentification ---------- */
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(email, null,
                             auths);
-
-                    auth.setDetails(
-                            new WebAuthenticationDetailsSource().buildDetails(request));
-
-                    /* ---------- 3. Placer dans le SecurityContext ---------- */
+                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                     SecurityContextHolder.getContext().setAuthentication(auth);
-                    System.out.println("[DEBUG] Authorization header: " + request.getHeader("Authorization"));
-
                 }
 
             } catch (JwtException | IllegalArgumentException ex) {

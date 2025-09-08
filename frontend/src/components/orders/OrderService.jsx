@@ -2,6 +2,7 @@ import axios from "axios";
 
 const API_URL = "http://localhost:8080/api/orders";
 
+
 const getAllOrders = () => {
   return axios.get(`${API_URL}`);
 };
