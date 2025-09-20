@@ -5,7 +5,7 @@ import com.example.demo.repository.homeRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
-import com.example.demo.model.product;
+import com.example.demo.model.Product;
 
 import java.util.List;
 
@@ -18,7 +18,7 @@ public class homeController {
     private homeRepository homeRepository;
 
     @GetMapping
-    public List<product> getAllProducts() {
+    public List<Product> getAllProducts() {
         return homeRepository.findAll();
     }
 }

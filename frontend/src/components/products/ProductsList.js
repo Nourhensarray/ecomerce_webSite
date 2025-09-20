@@ -20,7 +20,7 @@ function ProductList({ onEdit }) {
 
   const handleDelete = (id, productName) => {
     if (window.confirm(`Êtes-vous sûr de vouloir supprimer "${productName}" ?`)) {
-      axios.delete(`http://localhost:8090/api/products/${id}`)
+      axios.delete(`http://localhost:8080/api/products/${id}`)
         .then(() => {
           setProducts(products.filter(p => p.id !== id));
         })

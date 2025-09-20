@@ -2,38 +2,42 @@ package com.example.demo.service;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.sql.Timestamp;
-import org.springframework.beans.factory.annotation.Autowired;
+
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.example.demo.model.Order;
 import com.example.demo.model.OrderItem;
-import com.example.demo.model.product;
+import com.example.demo.model.Product;
 import com.example.demo.model.SalesPerDayDTO;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ProductRepository;
 
-import jakarta.transaction.Transactional;
-
 @Service
 public class OrderService {
 
-    @Autowired
-    private OrderRepository orderRepository;
+    private final OrderRepository orderRepository;
     private final ProductRepository productRepository;
+
+    private static final String STATUS_PENDING = "en attente";
+    private static final String STATUS_CONFIRMED = "confirmée";
+    private static final String STATUS_DELIVERED = "livrée";
+    private static final String STATUS_RETURNED = "en retour";
+
+    public OrderService(OrderRepository orderRepository, ProductRepository productRepository) {
+        this.orderRepository = orderRepository;
+        this.productRepository = productRepository;
+    }
 
     // Voir toutes les commandes sauf "en attente"
     public List<Order> getAllExceptPending() {
-        List<Order> orders = orderRepository.findAllExceptPendingNormalized();
-        // for (Order o : orders) {
-        // System.out.println("Commande ID: " + o.getId() + " | Status: [" +
-        // o.getStatus() + "]");
-        // }
-        return orders;
+        return orderRepository.findAllExceptStatus(STATUS_PENDING);
     }
 
     @Transactional
@@ -41,16 +45,16 @@ public class OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found"));
 
-        if (!"confirmée".equals(order.getStatus())) {
+        if (!STATUS_CONFIRMED.equals(order.getStatus())) {
             throw new RuntimeException("Order cannot be marked as delivered unless it is confirmed");
         }
 
-        order.setStatus("livrée");
+        order.setStatus(STATUS_DELIVERED);
         order.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
 
         // Parcours des orderItems pour mettre à jour le stock
         for (OrderItem item : order.getOrderItems()) {
-            product product = item.getProduct();
+            Product product = item.getProduct();
             if (product == null) {
                 throw new RuntimeException("Product not found for order item: " + item.getId());
             }
@@ -69,12 +73,14 @@ public class OrderService {
 
     @Transactional
     public void markAsReturned(Long orderId) {
-        Order order = orderRepository.findById(orderId).orElseThrow();
-        if ("livrée".equals(order.getStatus())) {
-            order.setStatus("en retour");
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new RuntimeException("Order not found"));
+
+        if (STATUS_DELIVERED.equals(order.getStatus())) {
+            order.setStatus(STATUS_RETURNED);
             order.setUpdatedAt(new Timestamp(System.currentTimeMillis()));
 
-            // Bulk update stock using a custom query
+            // Bulk update stock
             for (OrderItem orderItem : order.getOrderItems()) {
                 productRepository.updateStock(orderItem.getProduct().getId(), orderItem.getQuantity());
             }
@@ -86,35 +92,23 @@ public class OrderService {
     // Supprimer les commandes livrées depuis plus d’une semaine
     public void deleteOldDeliveredOrders() {
         Timestamp oneWeekAgo = Timestamp.from(Instant.now().minus(7, ChronoUnit.DAYS));
-        List<Order> oldDelivered = orderRepository.findByStatusAndUpdatedAtBefore("livrée", oneWeekAgo);
+        List<Order> oldDelivered = orderRepository.findByStatusAndUpdatedAtBefore(STATUS_DELIVERED, oneWeekAgo);
         orderRepository.deleteAll(oldDelivered);
     }
 
-    public OrderService(OrderRepository orderRepository, ProductRepository productRepository) {
-        this.orderRepository = orderRepository;
-        this.productRepository = productRepository;
-    }
-
+    // Statistiques globales
     public Map<String, Object> getOverviewStats(String startDate, String endDate) {
-        System.out.println("=== SERVICE OVERVIEW STATS ===");
-        System.out.println("Période demandée: " + startDate + " -> " + endDate);
+        Map<String, Object> stats = new HashMap<>();
 
         try {
             LocalDate start = LocalDate.parse(startDate);
             LocalDate end = LocalDate.parse(endDate);
 
-            // Convertir LocalDate en Timestamp pour correspondre à votre modèle
             Timestamp startTimestamp = Timestamp.valueOf(start.atStartOfDay());
-            Timestamp endTimestamp = Timestamp.valueOf(end.plusDays(1).atStartOfDay()); // Inclure toute la journée de
-                                                                                        // fin
+            Timestamp endTimestamp = Timestamp.valueOf(end.plusDays(1).atStartOfDay());
 
-            // Utiliser votre méthode existante qui fonctionne avec Timestamp
-            List<Order> ordersInPeriod = orderRepository.findByCreatedAtBetweenAndStatusNot(
-                    startTimestamp, endTimestamp);
-
-            System.out.println("Commandes trouvées: " + ordersInPeriod.size());
-
-            Map<String, Object> stats = new HashMap<>();
+            List<Order> ordersInPeriod = orderRepository.findByUpdatedAtBetweenAndStatusNot(
+                    startTimestamp, endTimestamp, STATUS_PENDING);
 
             if (ordersInPeriod.isEmpty()) {
                 stats.put("totalVentes", 0.0);
@@ -123,23 +117,13 @@ public class OrderService {
                 stats.put("panierMoyen", 0.0);
             } else {
                 double totalVentes = ordersInPeriod.stream()
-                        .mapToDouble(Order::getTotalAmount) // ← Utilisez getTotalAmount pas getTotal
+                        .mapToDouble(Order::getTotalAmount)
                         .sum();
 
                 int nombreCommandes = ordersInPeriod.size();
 
                 long clientsUniques = ordersInPeriod.stream()
-                        .map(o -> {
-                            Object user = o.getUser();
-                            // Replace 'Object' with the actual User type if known, e.g., 'User user =
-                            // o.getUser();'
-                            // If 'user' is of type 'client', ensure 'client' has a getId() method, or use
-                            // the correct method to get the unique identifier.
-                            // Example if 'client' has a 'getClientId()' method:
-                            // return ((client) user).getClientId();
-                            // For now, assuming 'getId()' exists on the returned object:
-                            return user != null ? user.toString() : "";
-                        })
+                        .map(o ->(long) o.getUser().getid()) // ✅ corrected: use relation
                         .distinct()
                         .count();
 
@@ -151,45 +135,65 @@ public class OrderService {
                 stats.put("panierMoyen", panierMoyen);
             }
 
-            System.out.println("Stats calculées: " + stats);
             return stats;
 
         } catch (Exception e) {
-            System.err.println("Erreur: " + e.getMessage());
             e.printStackTrace();
-
-            Map<String, Object> emptyStats = new HashMap<>();
-            emptyStats.put("totalVentes", 0.0);
-            emptyStats.put("nombreCommandes", 0);
-            emptyStats.put("clientsUniques", 0);
-            emptyStats.put("panierMoyen", 0.0);
-            return emptyStats;
+            stats.put("totalVentes", 0.0);
+            stats.put("nombreCommandes", 0);
+            stats.put("clientsUniques", 0);
+            stats.put("panierMoyen", 0.0);
+            return stats;
         }
     }
-    // Dans OrderService.java, AJOUTEZ cette méthode :
 
-    public List<SalesPerDayDTO> getSalesPerDayBetween(String startDate, String endDate) {
-        System.out.println("=== SERVICE SALES PER DAY BETWEEN ===");
-        System.out.println("Période: " + startDate + " -> " + endDate);
+    // Ventes par jour
+    // Dans votre OrderService.java
+public List<SalesPerDayDTO> getSalesPerDayBetween(String startDate, String endDate) {
+    try {
+        LocalDate start = LocalDate.parse(startDate);
+        LocalDate end = LocalDate.parse(endDate);
 
-        try {
-            LocalDate start = LocalDate.parse(startDate);
-            LocalDate end = LocalDate.parse(endDate);
+        // Utilisez LocalDateTime au lieu de Timestamp
+        LocalDateTime startDateTime = start.atStartOfDay();
+        LocalDateTime endDateTime = end.plusDays(1).atStartOfDay();
 
-            // Convertir en Timestamp
-            Timestamp startTimestamp = Timestamp.valueOf(start.atStartOfDay());
-            Timestamp endTimestamp = Timestamp.valueOf(end.plusDays(1).atStartOfDay());
+        System.out.println("=== DEBUG SALES PER DAY ===");
+        System.out.println("Start LocalDateTime: " + startDateTime);
+        System.out.println("End LocalDateTime: " + endDateTime);
+        System.out.println("Excluded status: " + STATUS_PENDING);
 
-            // Appeler votre repository
-            List<SalesPerDayDTO> result = orderRepository.getSalesPerDayBetween(startTimestamp, endTimestamp);
-
-            System.out.println("Sales per day résultats: " + result.size());
-            return result;
-
-        } catch (Exception e) {
-            System.err.println("Erreur getSalesPerDayBetween: " + e.getMessage());
-            e.printStackTrace();
-            return List.of(); // Liste vide en cas d'erreur
+        List<SalesPerDayDTO> result = orderRepository.getSalesPerDayBetween(startDateTime, endDateTime, STATUS_PENDING);
+        
+        System.out.println("Query result size: " + result.size());
+        for (SalesPerDayDTO dto : result) {
+            System.out.println("DTO: " + dto.toString());
         }
+        
+        return result;
+
+    } catch (Exception e) {
+        System.err.println("Error in getSalesPerDayBetween: " + e.getMessage());
+        e.printStackTrace();
+        return List.of();
     }
+}
+public void updateStatus(Long id, String newStatus) {
+    Order order = orderRepository.findById(id)
+            .orElseThrow(() -> new RuntimeException("Commande introuvable"));
+
+    String currentStatus = order.getStatus();
+
+    if ("confirmée".equals(currentStatus) && "livrée".equals(newStatus)) {
+        order.setStatus("livrée");
+    } else if ("livrée".equals(currentStatus) && "en retour".equals(newStatus)) {
+        order.setStatus("en retour");
+    } else {
+        throw new RuntimeException("Transition non autorisée : " + currentStatus + " → " + newStatus);
+    }
+
+    order.setUpdatedAt(Timestamp.from(Instant.now()));
+    orderRepository.save(order);
+}
+
 }

@@ -1,43 +1,27 @@
 package com.example.demo.model;
 
-import java.sql.Date; // Note: java.sql.Date
-import java.io.Serializable;
+import java.util.Date;
 
-public class SalesPerDayDTO implements Serializable {
-
-    private Date date;
+public class SalesPerDayDTO {
+    private java.sql.Date saleDate;
     private Double totalSales;
-    private Long orderCount;
+    private Long totalOrders;
 
-    // Constructor matching the query types
-    public SalesPerDayDTO(Date date, Double totalSales, Long orderCount) {
-        this.date = date;
+    public SalesPerDayDTO(java.sql.Date saleDate, Double totalSales, Long totalOrders) {
+        this.saleDate = saleDate;
         this.totalSales = totalSales;
-        this.orderCount = orderCount;
+        this.totalOrders = totalOrders;
     }
-
-    // Getters and setters
-    public Date getDate() {
-        return date;
-    }
-
-    public void setDate(Date date) {
-        this.date = date;
+    public Date getSaleDate() {
+        return saleDate;
     }
 
     public Double getTotalSales() {
         return totalSales;
     }
 
-    public void setTotalSales(Double totalSales) {
-        this.totalSales = totalSales;
+    public Long getTotalOrders() {
+        return totalOrders;
     }
-
-    public Long getOrderCount() {
-        return orderCount;
-    }
-
-    public void setOrderCount(Long orderCount) {
-        this.orderCount = orderCount;
-    }
+    // getters & setters
 }

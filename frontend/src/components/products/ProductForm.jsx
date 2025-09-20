@@ -3,33 +3,69 @@ import axios from 'axios';
 
 function ProductForm({ product, onSave, onCancel }) {
   const [formData, setFormData] = useState(product || {
-    name: "", price: 0, detail: "", img: "", qtedispo: 0,
-    sizes: "", type: "", category: ""
+    name: "", 
+    price: "", 
+    detail: "", 
+    img: "", 
+    qtedispo: "",
+    sizes: "", 
+    type: "", 
+    category: ""
   });
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
 
   const handleChange = e => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    // Clear error when user starts typing
+    if (error) setError("");
   };
 
   const handleSubmit = e => {
     e.preventDefault();
     setLoading(true);
+    setError("");
+    
+    // Prepare data with proper types
+    const dataToSend = {
+      ...formData,
+      price: parseFloat(formData.price) || 0,
+      qtedispo: parseInt(formData.qtedispo) || 0,
+    };
+
+    // Add ID only for updates
+    if (formData.id) {
+      dataToSend.id = formData.id;
+    }
     
     const method = formData.id ? "put" : "post";
     const url = formData.id 
       ? `http://localhost:8080/api/products/${formData.id}` 
       : "http://localhost:8080/api/products";
       
-    axios[method](url, formData)
-      .then(() => {
+    console.log("Sending data:", dataToSend); // For debugging
+      
+    axios[method](url, dataToSend)
+      .then(response => {
+        console.log("Success:", response.data);
         onSave();
         setLoading(false);
       })
       .catch(err => {
         console.error("Error saving product:", err);
         setLoading(false);
-        alert("Erreur lors de l'enregistrement");
+        
+        // More detailed error handling
+        if (err.response) {
+          // Server responded with error status
+          setError(`Erreur serveur: ${err.response.status} - ${err.response.data.message || 'Erreur inconnue'}`);
+        } else if (err.request) {
+          // Request was made but no response received
+          setError("Impossible de contacter le serveur. Vérifiez votre connexion.");
+        } else {
+          // Something else happened
+          setError("Erreur lors de l'enregistrement du produit");
+        }
       });
   };
 
@@ -37,12 +73,12 @@ function ProductForm({ product, onSave, onCancel }) {
     <div className="max-w-2xl mx-auto p-6">
       <div className="bg-white rounded-lg shadow-md p-6">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-gray-800">
+          <h2 className="text-2xl font-bold text-gray-600">
             {formData.id ? 'Modifier le Produit' : 'Nouveau Produit'}
           </h2>
           <button
             onClick={onCancel}
-            className="flex items-center text-gray-600 hover:text-gray-800 transition-colors duration-200"
+            className="flex items-center text-gray-300 hover:text-gray-100 transition-colors duration-200"
           >
             <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
@@ -51,10 +87,17 @@ function ProductForm({ product, onSave, onCancel }) {
           </button>
         </div>
 
+        {/* Error Message */}
+        {error && (
+          <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">
+            {error}
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Nom du produit
+              Nom du produit *
             </label>
             <input 
               name="name" 
@@ -69,11 +112,11 @@ function ProductForm({ product, onSave, onCancel }) {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Prix (€)
+                Prix (€) *
               </label>
               <input 
                 name="price" 
-                placeholder="0" 
+                placeholder="0.00" 
                 value={formData.price} 
                 onChange={handleChange} 
                 type="number" 
@@ -86,7 +129,7 @@ function ProductForm({ product, onSave, onCancel }) {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-2">
-                Stock
+                Stock *
               </label>
               <input 
                 name="qtedispo" 
@@ -103,21 +146,19 @@ function ProductForm({ product, onSave, onCancel }) {
 
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
-              Catégorie
+              Catégorie *
             </label>
             <select 
               name="category" 
               value={formData.category} 
               onChange={handleChange}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md 
+                            focus:outline-none focus:ring-2 focus:ring-blue-500 
+                            focus:border-transparent text-gray-300 "
               required
             >
               <option value="">Sélectionner une catégorie</option>
-              <option value="electronique">Électronique</option>
               <option value="vetements">Vêtements</option>
-              <option value="maison">Maison & Jardin</option>
-              <option value="sport">Sport & Loisirs</option>
-              <option value="beaute">Beauté & Santé</option>
               <option value="autre">Autre</option>
             </select>
           </div>
@@ -184,7 +225,9 @@ function ProductForm({ product, onSave, onCancel }) {
               value={formData.detail} 
               onChange={handleChange} 
               rows="4"
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+              className="w-full px-3 py-2 border border-gray-300 rounded-md 
+                            focus:outline-none focus:ring-2 focus:ring-blue-500 
+                            focus:border-transparent text-white "
             />
           </div>
 

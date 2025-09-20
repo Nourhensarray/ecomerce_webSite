@@ -4,7 +4,7 @@ import com.example.demo.dto.CartItemDto;
 import com.example.demo.dto.ConfirmOrderRequest;
 import com.example.demo.model.CartService;
 import com.example.demo.model.Order;
-import com.example.demo.model.product;
+import com.example.demo.model.Product;
 import com.example.demo.repository.OrderRepository;
 import com.example.demo.repository.ProductRepository;
 import com.example.demo.service.OrderService;
@@ -17,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
@@ -49,12 +51,11 @@ public class OrderController {
 
     /* ---------------------- CLIENT : Paiement / Stripe ---------------------- */
 
-    // 1. Création du PaymentIntent
     @PostMapping("/create-payment-intent")
-    public ResponseEntity<?> createPaymentIntent(@RequestBody Map<String, Object> data) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> createPaymentIntent(@RequestBody Map<String, Object> data, Authentication auth) {
         Stripe.apiKey = stripeApiKey;
 
-        // Récupération et validation de l'orderId
         Object orderIdObj = data.get("orderId");
         if (orderIdObj == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "orderId manquant"));
@@ -74,10 +75,8 @@ public class OrderController {
 
         Order order = orderOpt.get();
 
-        // Calcul du montant en centimes et application d'un minimum de 50 centimes
-        // (€0.50)
-        long amount = Math.round(order.getTotalAmount() * 100); // montant en centimes
-        amount = Math.max(amount, 50); // Stripe exige au moins 50 centimes EUR
+        long amount = Math.round(order.getTotalAmount() * 100);
+        amount = Math.max(amount, 50); // Stripe exige au moins 0,50 €
 
         try {
             PaymentIntentCreateParams params = PaymentIntentCreateParams.builder()
@@ -92,20 +91,21 @@ public class OrderController {
             Map<String, String> responseData = new HashMap<>();
             responseData.put("clientSecret", paymentIntent.getClientSecret());
             responseData.put("note",
-                    amount < Math.round(order.getTotalAmount() * 100) ? "Montant ajusté au minimum Stripe de 0,50 €"
-                            : ""); // optionnel, pour info front
+                    amount < Math.round(order.getTotalAmount() * 100)
+                            ? "Montant ajusté au minimum Stripe de 0,50 €"
+                            : "");
 
             return ResponseEntity.ok(responseData);
 
         } catch (StripeException e) {
-            e.printStackTrace(); // trace serveur pour debug
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("error", "Erreur création PaymentIntent : " + e.getMessage()));
         }
     }
 
     @PostMapping("/confirm")
-    public ResponseEntity<String> confirmOrder(@RequestBody ConfirmOrderRequest request) {
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<String> confirmOrder(@RequestBody ConfirmOrderRequest request, Authentication auth) {
         Stripe.apiKey = stripeApiKey;
 
         Optional<Order> orderOpt = orderRepository.findById(request.getOrderId());
@@ -118,12 +118,12 @@ public class OrderController {
 
         // Vérification stock
         for (CartItemDto item : cartItems) {
-            Optional<product> productOpt = productRepository.findById(item.getProductId());
+            Optional<Product> productOpt = productRepository.findById(item.getProductId());
             if (productOpt.isEmpty()) {
                 return ResponseEntity.badRequest().body("Produit introuvable");
             }
 
-            product product = productOpt.get();
+            Product product = productOpt.get();
             if (product.getQtedispo() < item.getQuantity()) {
                 return ResponseEntity.badRequest().body("Stock insuffisant pour: " + product.getName());
             }
@@ -136,17 +136,14 @@ public class OrderController {
                         .body("Paiement non réussi, status: " + paymentIntent.getStatus());
             }
 
-            // Mise à jour stock
             for (CartItemDto item : cartItems) {
-                product product = productRepository.findById(item.getProductId()).get();
+                Product product = productRepository.findById(item.getProductId()).get();
                 product.setQtedispo(product.getQtedispo() - item.getQuantity());
                 productRepository.save(product);
             }
 
-            // Vider le panier utilisateur
             cartService.clearCart(order.getUser().getid());
 
-            // Statut commande
             order.setStatus("confirmée");
             orderRepository.save(order);
 
@@ -158,56 +155,77 @@ public class OrderController {
         }
     }
 
-    /*
-     * ---------------------- ADMIN : Gestion des commandes ----------------------
-     */
+    /* ---------------------- ADMIN : Gestion des commandes ---------------------- */
 
-    // Liste des commandes (hors "pending")
     @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Order> getAllOrdersAdmin() {
         return orderService.getAllExceptPending();
     }
 
     @GetMapping
-    public List<Order> getAllNonPendingOrders() {
+    @PreAuthorize("isAuthenticated()")
+    public List<Order> getAllNonPendingOrders(Authentication auth) {
         return orderService.getAllExceptPending();
     }
 
-    // Marquer comme livrée
+    // ✅ Unique endpoint for updating status
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> updateOrderStatus(@PathVariable Long id,
+                                               @RequestBody Map<String, String> body) {
+        try {
+            String newStatus = body.get("status");
+            orderService.updateStatus(id, newStatus);
+            return ResponseEntity.ok(Map.of("message", "Statut mis à jour avec succès"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
     @PutMapping("/{id}/deliver")
-    public void markAsDelivered(@PathVariable Long id) {
-        orderService.markAsDelivered(id);
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> markAsDelivered(@PathVariable Long id) {
+        try {
+            orderService.markAsDelivered(id);
+            return ResponseEntity.ok(Map.of("message", "Commande marquée comme livrée"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
-    // Marquer comme retournée
     @PutMapping("/{id}/return")
-    public void markAsReturned(@PathVariable Long id) {
-        orderService.markAsReturned(id);
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> markAsReturned(@PathVariable Long id) {
+        try {
+            orderService.markAsReturned(id);
+            return ResponseEntity.ok(Map.of("message", "Commande marquée comme retournée"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
     }
 
-    // Supprimer anciennes commandes livrées
     @DeleteMapping("/clean-old")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> deleteOldDelivered() {
         orderService.deleteOldDeliveredOrders();
         return ResponseEntity.ok("Anciennes commandes livrées supprimées");
     }
 
-    // Statistiques globales
     @GetMapping("/overview")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Map<String, Object>> getOverviewStats(
             @RequestParam("start") String startDate,
             @RequestParam("end") String endDate) {
-
         Map<String, Object> stats = orderService.getOverviewStats(startDate, endDate);
         return ResponseEntity.ok(stats);
     }
 
-    // Ventes par jour
     @GetMapping("/sales-per-day")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> getSalesPerDay(
             @RequestParam("start") String startDate,
             @RequestParam("end") String endDate) {
-
         try {
             Object salesData = orderService.getSalesPerDayBetween(startDate, endDate);
             return ResponseEntity.ok(salesData);

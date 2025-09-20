@@ -11,28 +11,47 @@ import jakarta.persistence.Version;
 @Entity
 @Table(name = "cart_item")
 public class CartItem {
-    public void setId(Long id) {
-        this.id = id;
-    }
+    
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    
+    @Version
+    private Long version;
+    
+    @Column(name = "user_id", nullable = false)
+    private int userId;
+    
+    @Column(name = "product_id", nullable = false)
+    private Long productId;
+    
+    @Column(name = "quantity", nullable = false)
+    private int quantity;
+    
+    @Column(name = "size")
+    private String size;
 
-    public void setUserId(int userId) {
+    @Column(name = "unit_price", nullable = false)
+    private Double unitPrice;
+
+    // Constructeurs
+    public CartItem() {}
+
+    public CartItem(int userId, Long productId, int quantity, String size, Double unitPrice) {
         this.userId = userId;
-    }
-
-    public void setProductId(Long productId2) {
-        this.productId = productId2;
-    }
-
-    public void setQuantity(int quantity) {
+        this.productId = productId;
         this.quantity = quantity;
-    }
-
-    public void setSize(String size) {
         this.size = size;
+        this.unitPrice = unitPrice;
     }
 
+    // Getters
     public Long getId() {
         return id;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 
     public int getUserId() {
@@ -51,26 +70,50 @@ public class CartItem {
         return size;
     }
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-    @Version // ← AJOUT
-    private Long version;
-    private int userId;
-    private Long productId;
-    private int quantity;
-    private String size;
-
-    @Column(name = "unit_price", nullable = false)
-    private Double unitPrice;
-
     public Double getUnitPrice() {
         return unitPrice;
+    }
+
+    // Setters
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public void setVersion(Long version) {
+        this.version = version;
+    }
+
+    public void setUserId(int userId) {
+        this.userId = userId;
+    }
+
+    public void setProductId(Long productId) {
+        this.productId = productId;
+    }
+
+    public void setQuantity(int quantity) {
+        this.quantity = quantity;
+    }
+
+    public void setSize(String size) {
+        this.size = size;
     }
 
     public void setUnitPrice(Double unitPrice) {
         this.unitPrice = unitPrice;
     }
 
-    // Getters & Setters
+    // equals et hashCode pour la cohérence JPA
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof CartItem)) return false;
+        CartItem cartItem = (CartItem) o;
+        return id != null && id.equals(cartItem.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
 }

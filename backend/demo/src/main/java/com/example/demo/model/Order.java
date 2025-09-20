@@ -112,16 +112,10 @@ public class Order {
         this.updatedAt = updatedAt;
     }
 
-    public List<OrderItem> getOrderItems() { // 🔥 now matches service code
-        return orderItems;
-    }
-
-    public void setOrderItems(List<OrderItem> orderItems) {
-        this.orderItems = orderItems;
-    }
-
     // Convenience getter for service
     public Integer getUserId() {
         return user != null ? user.getid() : null;
     }
+    public List<OrderItem> getOrderItems() { return orderItems; }
+    public void setOrderItems(List<OrderItem> orderItems) { this.orderItems = orderItems; }
 }
