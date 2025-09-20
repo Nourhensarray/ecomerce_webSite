@@ -1,6 +1,5 @@
 package com.example.demo.model;
 
-
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -23,7 +22,7 @@ public class Product {
     private String category;
 
     // ✅ Ajoute ici getters et setters (via IDE ou Lombok)
-    
+
     public Long getId() {
         return id;
     }

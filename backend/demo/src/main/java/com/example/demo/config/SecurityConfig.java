@@ -59,27 +59,28 @@ public class SecurityConfig {
 
                 /* Règles d'autorisation (reprend exactement tes matchers) */
                 .authorizeHttpRequests(auth -> auth
-                    // Endpoints publics
-                    .requestMatchers(HttpMethod.POST, "/api/client/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/blogs/**").permitAll()
-                    .requestMatchers(HttpMethod.GET, "/api/orders/**").permitAll() // accès public pour GET
-                    .requestMatchers("/error").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/client/forgot-password").permitAll()
-                    .requestMatchers(HttpMethod.POST, "/api/client/reset-password").permitAll()
+                        // Endpoints publics
+                        .requestMatchers(HttpMethod.POST, "/api/client/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/blogs/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/orders/**").permitAll() // accès public pour GET
+                        .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/client/forgot-password").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/client/reset-password").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/product/search").permitAll()
 
-                    // *** AJOUT : Autoriser toutes les opérations CRUD sur les produits ***
-                    .requestMatchers(HttpMethod.POST, "/api/products/**").permitAll()
-                    .requestMatchers(HttpMethod.PUT, "/api/products/**").permitAll()
-                    .requestMatchers(HttpMethod.DELETE, "/api/products/**").permitAll()
+                        // *** AJOUT : Autoriser toutes les opérations CRUD sur les produits ***
+                        .requestMatchers(HttpMethod.POST, "/api/products/**").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/products/**").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/products/**").permitAll()
 
-                    // *** AJOUT : Autoriser temporairement les opérations admin sur les commandes ***
-                    .requestMatchers(HttpMethod.PUT, "/api/orders/**").permitAll()
-                    .requestMatchers(HttpMethod.DELETE, "/api/orders/**").permitAll()
+                        // *** AJOUT : Autoriser temporairement les opérations admin sur les commandes
+                        // ***
+                        .requestMatchers(HttpMethod.PUT, "/api/orders/**").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/orders/**").permitAll()
 
-                    // Toute autre requête nécessite authentification
-                    .anyRequest().authenticated()
-                )
+                        // Toute autre requête nécessite authentification
+                        .anyRequest().authenticated())
 
                 /* Ajout du filtre JWT avant UsernamePasswordAuthenticationFilter */
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)

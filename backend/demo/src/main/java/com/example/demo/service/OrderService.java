@@ -123,7 +123,7 @@ public class OrderService {
                 int nombreCommandes = ordersInPeriod.size();
 
                 long clientsUniques = ordersInPeriod.stream()
-                        .map(o ->(long) o.getUser().getid()) // ✅ corrected: use relation
+                        .map(o -> (long) o.getUser().getid()) // ✅ corrected: use relation
                         .distinct()
                         .count();
 
@@ -149,51 +149,53 @@ public class OrderService {
 
     // Ventes par jour
     // Dans votre OrderService.java
-public List<SalesPerDayDTO> getSalesPerDayBetween(String startDate, String endDate) {
-    try {
-        LocalDate start = LocalDate.parse(startDate);
-        LocalDate end = LocalDate.parse(endDate);
+    public List<SalesPerDayDTO> getSalesPerDayBetween(String startDate, String endDate) {
+        try {
+            LocalDate start = LocalDate.parse(startDate);
+            LocalDate end = LocalDate.parse(endDate);
 
-        // Utilisez LocalDateTime au lieu de Timestamp
-        LocalDateTime startDateTime = start.atStartOfDay();
-        LocalDateTime endDateTime = end.plusDays(1).atStartOfDay();
+            // Utilisez LocalDateTime au lieu de Timestamp
+            LocalDateTime startDateTime = start.atStartOfDay();
+            LocalDateTime endDateTime = end.plusDays(1).atStartOfDay();
 
-        System.out.println("=== DEBUG SALES PER DAY ===");
-        System.out.println("Start LocalDateTime: " + startDateTime);
-        System.out.println("End LocalDateTime: " + endDateTime);
-        System.out.println("Excluded status: " + STATUS_PENDING);
+            System.out.println("=== DEBUG SALES PER DAY ===");
+            System.out.println("Start LocalDateTime: " + startDateTime);
+            System.out.println("End LocalDateTime: " + endDateTime);
+            System.out.println("Excluded status: " + STATUS_PENDING);
 
-        List<SalesPerDayDTO> result = orderRepository.getSalesPerDayBetween(startDateTime, endDateTime, STATUS_PENDING);
-        
-        System.out.println("Query result size: " + result.size());
-        for (SalesPerDayDTO dto : result) {
-            System.out.println("DTO: " + dto.toString());
+            List<SalesPerDayDTO> result = orderRepository.getSalesPerDayBetween(startDateTime, endDateTime,
+                    STATUS_PENDING);
+
+            System.out.println("Query result size: " + result.size());
+            for (SalesPerDayDTO dto : result) {
+                System.out.println("DTO: " + dto.toString());
+            }
+
+            return result;
+
+        } catch (Exception e) {
+            System.err.println("Error in getSalesPerDayBetween: " + e.getMessage());
+            e.printStackTrace();
+            return List.of();
         }
-        
-        return result;
-
-    } catch (Exception e) {
-        System.err.println("Error in getSalesPerDayBetween: " + e.getMessage());
-        e.printStackTrace();
-        return List.of();
-    }
-}
-public void updateStatus(Long id, String newStatus) {
-    Order order = orderRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Commande introuvable"));
-
-    String currentStatus = order.getStatus();
-
-    if ("confirmée".equals(currentStatus) && "livrée".equals(newStatus)) {
-        order.setStatus("livrée");
-    } else if ("livrée".equals(currentStatus) && "en retour".equals(newStatus)) {
-        order.setStatus("en retour");
-    } else {
-        throw new RuntimeException("Transition non autorisée : " + currentStatus + " → " + newStatus);
     }
 
-    order.setUpdatedAt(Timestamp.from(Instant.now()));
-    orderRepository.save(order);
-}
+    public void updateStatus(Long id, String newStatus) {
+        Order order = orderRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Commande introuvable"));
+
+        String currentStatus = order.getStatus();
+
+        if ("confirmée".equals(currentStatus) && "livrée".equals(newStatus)) {
+            order.setStatus("livrée");
+        } else if ("livrée".equals(currentStatus) && "en retour".equals(newStatus)) {
+            order.setStatus("en retour");
+        } else {
+            throw new RuntimeException("Transition non autorisée : " + currentStatus + " → " + newStatus);
+        }
+
+        order.setUpdatedAt(Timestamp.from(Instant.now()));
+        orderRepository.save(order);
+    }
 
 }

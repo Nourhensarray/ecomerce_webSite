@@ -155,7 +155,9 @@ public class OrderController {
         }
     }
 
-    /* ---------------------- ADMIN : Gestion des commandes ---------------------- */
+    /*
+     * ---------------------- ADMIN : Gestion des commandes ----------------------
+     */
 
     @GetMapping("/admin")
     @PreAuthorize("hasRole('ADMIN')")
@@ -173,7 +175,7 @@ public class OrderController {
     @PutMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> updateOrderStatus(@PathVariable Long id,
-                                               @RequestBody Map<String, String> body) {
+            @RequestBody Map<String, String> body) {
         try {
             String newStatus = body.get("status");
             orderService.updateStatus(id, newStatus);

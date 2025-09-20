@@ -40,9 +40,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
         // Routes publiques à ignorer
         if (path.startsWith("/api/products")
+                || path.startsWith("/api/product/search")
                 || path.startsWith("/api/blogs")
                 || path.startsWith("/api/client")
-                || path.startsWith("/api/orders/admin")) {
+                || path.startsWith("/api/admin/orders")) {
             // <-- ajoute ici /api/orders
             System.out.println("[JWT] Public route bypassed: " + path);
             filterChain.doFilter(request, response);

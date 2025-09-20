@@ -21,6 +21,7 @@ public class ProductController {
     /* ---------------------- CLIENT FEATURES ---------------------- */
 
     // GET /api/products/search?q=some-keyword
+    @CrossOrigin(origins = "http://localhost:3000")
     @GetMapping("/search")
     public ResponseEntity<List<Product>> searchProducts(@RequestParam("q") String keyword) {
         try {
@@ -64,20 +65,20 @@ public class ProductController {
             if (product.getName() == null || product.getName().trim().isEmpty()) {
                 return ResponseEntity.badRequest().body("{\"message\":\"Le nom du produit est requis\"}");
             }
-            
+
             if (product.getPrice() < 0) {
                 return ResponseEntity.badRequest().body("{\"message\":\"Le prix doit être positif\"}");
             }
 
             // S'assurer que l'ID n'est pas défini pour une création
             product.setId(null);
-            
+
             Product savedProduct = repo.save(product);
             return ResponseEntity.status(HttpStatus.CREATED).body(savedProduct);
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("{\"message\":\"Erreur lors de la création du produit: " + e.getMessage() + "\"}");
+                    .body("{\"message\":\"Erreur lors de la création du produit: " + e.getMessage() + "\"}");
         }
     }
 
@@ -89,7 +90,7 @@ public class ProductController {
             if (product.getName() == null || product.getName().trim().isEmpty()) {
                 return ResponseEntity.badRequest().body("{\"message\":\"Le nom du produit est requis\"}");
             }
-            
+
             if (product.getPrice() < 0) {
                 return ResponseEntity.badRequest().body("{\"message\":\"Le prix doit être positif\"}");
             }
@@ -105,7 +106,7 @@ public class ProductController {
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("{\"message\":\"Erreur lors de la mise à jour du produit: " + e.getMessage() + "\"}");
+                    .body("{\"message\":\"Erreur lors de la mise à jour du produit: " + e.getMessage() + "\"}");
         }
     }
 
@@ -121,7 +122,7 @@ public class ProductController {
         } catch (Exception e) {
             e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body("{\"message\":\"Erreur lors de la suppression du produit: " + e.getMessage() + "\"}");
+                    .body("{\"message\":\"Erreur lors de la suppression du produit: " + e.getMessage() + "\"}");
         }
     }
 }

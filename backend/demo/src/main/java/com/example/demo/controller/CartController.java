@@ -37,11 +37,11 @@ public class CartController {
     private final OrderRepository orderRepository;
 
     // Manual constructor to replace @RequiredArgsConstructor
-    public CartController(CartService cartService, 
-                         UserService userService,
-                         ClientRepository clientRepository,
-                         ProductRepository productRepository,
-                         OrderRepository orderRepository) {
+    public CartController(CartService cartService,
+            UserService userService,
+            ClientRepository clientRepository,
+            ProductRepository productRepository,
+            OrderRepository orderRepository) {
         this.cartService = cartService;
         this.userService = userService;
         this.clientRepository = clientRepository;
@@ -57,13 +57,13 @@ public class CartController {
         try {
             String email = auth.getName();
             Integer userId = userService.findUserIdByEmail(email);
-            
+
             // Extract data from Map
             Long productId = Long.valueOf(cartData.get("productId").toString());
             Integer quantity = Integer.valueOf(cartData.get("quantity").toString());
             String size = cartData.get("size") != null ? cartData.get("size").toString() : null;
             Double unitPrice = Double.valueOf(cartData.get("unitPrice").toString());
-            
+
             CartItem saved = cartService.addOrUpdate(userId, productId, quantity, size, unitPrice);
             return ResponseEntity.ok(saved);
         } catch (Exception e) {
@@ -168,7 +168,7 @@ public class CartController {
         }
 
         orderRepository.save(order); // Sauvegarde la commande et les items
-        
+
         // Vider le panier après validation réussie
         cartService.clearCart(userId);
 
