@@ -25,10 +25,7 @@ function AdminDashboard() {
           <p>Voir et gérer les commandes clients</p>
         </div>
 
-        <div className="admin-card" onClick={() => navigate("/admin/users")}>
-          <h3>👥 Utilisateurs</h3>
-          <p>Voir la liste des utilisateurs et leurs rôles</p>
-        </div>
+        
 
         <div className="admin-card" onClick={() => navigate("/admin/stats")}>
           <h3>📊 Statistiques</h3>
