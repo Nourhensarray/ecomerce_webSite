@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-
+import { ToastContainer, toast } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 
 
 export default function Contact() {
@@ -10,7 +11,7 @@ export default function Contact() {
     message: '',
     rating: 0,
   });
-  const [successMsg, setSuccessMsg] = useState('');
+  
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -22,32 +23,37 @@ export default function Contact() {
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (formData.rating === 0) {
-      alert("Veuillez sélectionner une note avant de soumettre.");
-      return;
+  e.preventDefault();
+  if (formData.rating === 0) {
+    toast.error("Veuillez sélectionner une note avant de soumettre."); // toast au lieu d'alert
+    return;
+  }
+
+  try {
+    const response = await fetch('http://localhost:8080/api/contact', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(formData)
+    });
+
+    if (response.ok) {
+      const message = await response.text();
+      toast.success(message); // toast succès
+      setFormData({ name:'', email:'', subject:'', message:'', rating:0 }); // reset form si besoin
+    } else {
+      const errorText = await response.text();
+      toast.error("Erreur : " + errorText);
     }
 
-    try {
-      const response = await fetch('http://localhost:8080/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      const message = await response.text();
-      setSuccessMsg(message);
-    } catch (error) {
-      console.error('Erreur lors de l’envoi :', error);
-    }
-  };
+  } catch (error) {
+    toast.error("Erreur lors de l’envoi : " + error.message);
+  }
+};
+
 
   return (
     <>
-      {successMsg && (
-        <div className="alert alert-success text-center fixed-success-alert" role="alert">
-          {successMsg}
-        </div>
-      )}
+      
 
       <section id="page-header" className="contact-header">
         <h2># Parlons-en</h2>

@@ -107,6 +107,14 @@ public class CartController {
 
         // 2. Récupérer panier réel
         List<CartItem> realCartItems = cartService.getCart(userId);
+        System.out.println("=== Contenu du panier ===");
+        realCartItems.forEach(item -> {
+            System.out.println("productId: " + item.getProductId() +
+                    ", quantity: " + item.getQuantity() +
+                    ", size: " + item.getSize() +
+                    ", unitPrice: " + item.getUnitPrice());
+        });
+        System.out.println("========================");
         if (realCartItems.isEmpty()) {
             return ResponseEntity.badRequest().body("Votre panier est vide.");
         }

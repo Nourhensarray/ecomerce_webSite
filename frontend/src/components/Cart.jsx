@@ -98,7 +98,7 @@ const Cart = () => {
       productId: item.productId,
       quantity: item.quantity,
       size: item.size,
-      price: item.unitPrice,
+      unitPrice: item.unitPrice,
     }));
 
     setLoading(true);

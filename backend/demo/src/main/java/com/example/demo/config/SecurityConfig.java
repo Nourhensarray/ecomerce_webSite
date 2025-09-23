@@ -60,11 +60,15 @@ public class SecurityConfig {
                 /* Règles d'autorisation (reprend exactement tes matchers) */
                 .authorizeHttpRequests(auth -> auth
                         // Endpoints publics
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/blogs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/**").permitAll() // accès public pour GET
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
+
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client/forgot-password").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/client/reset-password").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/product/search").permitAll()

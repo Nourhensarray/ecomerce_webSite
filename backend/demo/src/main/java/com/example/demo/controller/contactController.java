@@ -17,6 +17,7 @@ public class contactController {
 
     @PostMapping("/contact")
     public ResponseEntity<String> receiveMessage(@RequestBody contact msg) {
+        System.out.println(">>> /api/contact CALLED");
         int rating = msg.getRating();
         String eval;
         if (rating <= 1) {

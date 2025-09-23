@@ -81,6 +81,7 @@ const CartProvider = ({ children }) => {
     productId: item.productId,
     quantity: item.quantity,
     size: item.size,
+    
   };
 
   fetch("http://localhost:8080/api/cart", {
