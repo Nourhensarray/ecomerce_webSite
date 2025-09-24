@@ -6,6 +6,9 @@ import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonManagedReference;
+
 @Entity
 @Table(name = "orders") // ⚠️ Not "order" (reserved keyword in SQL)
 public class Order {
@@ -30,7 +33,9 @@ public class Order {
     private Timestamp updatedAt;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<OrderItem> orderItems; // 🔥 renamed from "items"
+    @JsonIgnore
+    private List<OrderItem> orderItems;
+
 
     @PrePersist
     protected void prePersist() {

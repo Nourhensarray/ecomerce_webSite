@@ -79,60 +79,52 @@ const Cart = () => {
     setCart(updatedCart);
     localStorage.setItem("cart", JSON.stringify(updatedCart));
   };
+// 🔄 Validation du panier
+const handleProceedToCheckout = async () => {
+  const user = getUser();
+  if (!user?.token || !user?.email) {
+    toast.error("Connectez-vous avant de commander.");
+    navigate("/login");
+    return;
+  }
 
-  // 🔄 Validation du panier
-  const handleProceedToCheckout = async () => {
-    const user = getUser();
-    if (!user?.token || !user?.email) {
-      toast.error("Connectez-vous avant de commander.");
-      navigate("/login");
+  if (!cartWithDetails.length) {
+    toast.warning("Votre panier est vide.");
+    return;
+  }
+
+  setLoading(true);
+  try {
+    const response = await fetch("http://localhost:8080/api/cart/validate-cart", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${user.token}`,
+      },
+    });
+
+    const data = await response.json();
+    if (!response.ok || data.error) {
+      toast.error(data.error || "Erreur de validation du panier.");
       return;
     }
 
-    if (!cartWithDetails.length) {
-      toast.warning("Votre panier est vide.");
+    const newOrderId = data.orderId || data.id;
+    if (!newOrderId) {
+      toast.error("ID de commande non reçu");
       return;
     }
 
-    const cartPayload = cartWithDetails.map(item => ({
-      productId: item.productId,
-      quantity: item.quantity,
-      size: item.size,
-      unitPrice: item.unitPrice,
-    }));
+    localStorage.setItem("orderId", newOrderId);
+    toast.success("Panier validé !");
+    navigate("/checkout");
+  } catch {
+    toast.error("Erreur réseau. Veuillez réessayer.");
+  } finally {
+    setLoading(false);
+  }
+};
 
-    setLoading(true);
-    try {
-      const response = await fetch("http://localhost:8080/api/cart/validate-cart", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${user.token}`,
-        },
-        body: JSON.stringify(cartPayload),
-      });
-
-      const data = await response.json();
-      if (!response.ok || data.error) {
-        toast.error(data.error || "Erreur de validation du panier.");
-        return;
-      }
-
-      const newOrderId = data.orderId || data.id;
-      if (!newOrderId) {
-        toast.error("ID de commande non reçu");
-        return;
-      }
-
-      localStorage.setItem("orderId", newOrderId);
-      toast.success("Panier validé !");
-      navigate("/checkout");
-    } catch {
-      toast.error("Erreur réseau. Veuillez réessayer.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   return (
     <div className="cart-page">

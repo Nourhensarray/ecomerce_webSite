@@ -60,30 +60,37 @@ export default function Contact() {
         <p>Nous aimons avoir de vos nouvelles !</p>
       </section>
 
-      <section id="contact-details" className="section-p1">
-        <div className="details">
-          <span>PRENEZ CONTACT</span>
-          <h2>Visitez l’une de nos agences ou contactez-nous dès aujourd’hui</h2>
-          <h3>Siège Social</h3>
-          <ul>
-            <li>
-              <i className="fal fa-map"></i>
-              <p>Sfax Sakiet Ezzit Cité Ons</p>
-            </li>
-            <li>
-              <i className="far fa-envelope"></i>
-              <p>e-buy@gmail.com</p>
-            </li>
-            <li>
-              <i className="far fa-clock"></i>
-              <p>Du lundi au samedi de 9h à 17h</p>
-            </li>
-            <li>
-              <i className="fas fa-phone-alt"></i>
-              <p>+216 75 257 666 / +216 22 758 758</p>
-            </li>
-          </ul>
-        </div>
+      <section id="contact-details" className="section-p1" style={{ backgroundColor: '#f9f9f9', padding: '40px 20px', borderRadius: '10px' }}>
+  <div className="details" style={{ maxWidth: '600px', margin: '0 auto', textAlign: 'left', fontFamily: 'Arial, sans-serif', color: '#333' }}>
+    <span style={{ fontSize: '20px', fontWeight: '600', color: '#C00D6C', textTransform: 'uppercase', letterSpacing: '1px' }}>
+      PRENEZ CONTACT
+    </span>
+    <h2 style={{ fontSize: '28px', fontWeight: '700', margin: '10px 0 20px', lineHeight: '1.3' }}>
+      Visitez l’une de nos agences ou contactez-nous dès aujourd’hui
+    </h2>
+    <h3 style={{ fontSize: '20px', fontWeight: '600', marginBottom: '15px', color: '#C00D6C' }}>
+      Siège Social
+    </h3>
+    <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+      <li style={{ display: 'flex', alignItems: 'center', marginBottom: '12px', gap: '10px' }}>
+        <i className="fal fa-map" style={{ color: '#C00D6C', fontSize: '18px' }}></i>
+        <p style={{ margin: 0, fontSize: '16px' }}>Sfax Sakiet Ezzit Cité Ons</p>
+      </li>
+      <li style={{ display: 'flex', alignItems: 'center', marginBottom: '12px', gap: '10px' }}>
+        <i className="far fa-envelope" style={{ color: '#C00D6C', fontSize: '18px' }}></i>
+        <p style={{ margin: 0, fontSize: '16px' }}>e-buy@gmail.com</p>
+      </li>
+      <li style={{ display: 'flex', alignItems: 'center', marginBottom: '12px', gap: '10px' }}>
+        <i className="far fa-clock" style={{ color: '#C00D6C', fontSize: '18px' }}></i>
+        <p style={{ margin: 0, fontSize: '16px' }}>Du lundi au samedi de 9h à 17h</p>
+      </li>
+      <li style={{ display: 'flex', alignItems: 'center', marginBottom: '12px', gap: '10px' }}>
+        <i className="fas fa-phone-alt" style={{ color: '#C00D6C', fontSize: '18px' }}></i>
+        <p style={{ margin: 0, fontSize: '16px' }}>+216 75 257 666 / +216 22 758 758</p>
+      </li>
+    </ul>
+  </div>
+
         <div className="map">
           <iframe
             title="map"
@@ -102,10 +109,10 @@ export default function Contact() {
         <form onSubmit={handleSubmit}>
           <span>Laissez un message</span>
           <h2>Nous aimons avoir de vos nouvelles</h2>
-          <input type="text" name="name" placeholder="Votre nom" onChange={handleChange} />
-          <input type="email" name="email" placeholder="E-mail" onChange={handleChange} />
-          <input type="text" name="subject" placeholder="Sujet" onChange={handleChange} />
-          <textarea name="message" placeholder="Votre message" onChange={handleChange}></textarea>
+          <input type="text" name="name" placeholder="Votre nom" onChange={handleChange} style={{ backgroundColor: '#fff', color: '#000', padding: '10px', marginBottom: '10px', borderRadius: '5px', border: '1px solid #ccc' }}/>
+          <input type="email" name="email" placeholder="E-mail" onChange={handleChange} style={{ backgroundColor: '#fff', color: '#000', padding: '10px', marginBottom: '10px', borderRadius: '5px', border: '1px solid #ccc' }}/>
+          <input type="text" name="subject" placeholder="Sujet" onChange={handleChange} style={{ backgroundColor: '#fff', color: '#000', padding: '10px', marginBottom: '10px', borderRadius: '5px', border: '1px solid #ccc' }}/>
+          <textarea name="message" placeholder="Votre message" onChange={handleChange}style={{ backgroundColor: '#fff', color: '#000', padding: '10px', marginBottom: '10px', borderRadius: '5px', border: '1px solid #ccc' }}></textarea>
 
           <p style={{ marginTop: '10px' }}>Comment évalueriez-vous votre expérience sur notre site&nbsp;?</p>
           <div className="star-rating" style={{ margin: '10px 0' }}>

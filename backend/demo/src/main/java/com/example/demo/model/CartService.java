@@ -1,13 +1,11 @@
 package com.example.demo.model;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// Removed lombok import - using manual constructor instead
-
-// Removed CartItemDto import
 import com.example.demo.repository.CartRepository;
 
 @Service
@@ -15,7 +13,6 @@ public class CartService {
 
     private final CartRepository cartRepo;
 
-    // Manual constructor to replace @RequiredArgsConstructor
     public CartService(CartRepository cartRepo) {
         this.cartRepo = cartRepo;
     }
@@ -23,11 +20,10 @@ public class CartService {
     /** Ajout ou incrément de quantité pour un user donné */
     @Transactional
     public CartItem addOrUpdate(Integer userId, Long productId, Integer quantity, String size, Double unitPrice) {
-        // Validation des paramètres d'entrée
         if (userId == null || productId == null) {
-            throw new IllegalArgumentException("Les paramètres userId et productId ne peuvent pas être null");
+            throw new IllegalArgumentException("userId et productId ne peuvent pas être null");
         }
-        
+
         if (quantity == null || quantity <= 0) {
             throw new IllegalArgumentException("La quantité doit être positive");
         }
@@ -36,25 +32,25 @@ public class CartService {
             throw new IllegalArgumentException("Le prix unitaire doit être positif");
         }
 
-        CartItem item = cartRepo
-                .findByUserIdAndProductIdAndSize(userId, productId, size)
-                .orElseGet(() -> {
-                    CartItem ci = new CartItem();
-                    ci.setUserId(userId);
-                    ci.setProductId(productId);
-                    ci.setSize(size);
-                    ci.setQuantity(0);
-                    ci.setUnitPrice(unitPrice);
-                    return ci;
-                });
+        Optional<CartItem> existing = cartRepo.findByUserIdAndProductIdAndSize(userId, productId, size);
+
+        CartItem item = existing.orElseGet(() -> {
+            CartItem ci = new CartItem();
+            ci.setUserId(userId);
+            ci.setProductId(productId);
+            ci.setSize(size);
+            ci.setQuantity(0);
+            ci.setUnitPrice(unitPrice);
+            return ci;
+        });
 
         item.setQuantity(item.getQuantity() + quantity);
-        
-        // Mettre à jour le prix si nécessaire (au cas où le prix aurait changé)
+
+        // Mise à jour du prix si nécessaire
         if (!item.getUnitPrice().equals(unitPrice)) {
             item.setUnitPrice(unitPrice);
         }
-        
+
         return cartRepo.save(item);
     }
 
@@ -63,25 +59,35 @@ public class CartService {
         if (userId == null || productId == null) {
             throw new IllegalArgumentException("userId et productId ne peuvent pas être null");
         }
-        
-        System.out.println("Deleting cart item: userId=" + userId + ", productId=" + productId + ", size=" + size);
-        int deletedCount = cartRepo.deleteByUserIdAndProductIdAndSize(userId, productId, size);
-        System.out.println("Delete executed. Items deleted: " + deletedCount);
-        
-        if (deletedCount == 0) {
-            System.out.println("Warning: No cart items were deleted for the given criteria");
+
+        try {
+            int deletedCount = cartRepo.deleteByUserIdAndProductIdAndSize(userId, productId, size);
+            System.out.println("Deleted " + deletedCount + " cart items for userId=" + userId);
+        } catch (Exception e) {
+            System.err.println("Erreur deleteItem: " + e.getMessage());
+            throw e;
         }
     }
 
     @Transactional(readOnly = true)
     public List<CartItem> getCart(int userId) {
-        return cartRepo.findByUserId(userId);
+        try {
+            return cartRepo.findByUserId(userId);
+        } catch (Exception e) {
+            System.err.println("Erreur getCart: " + e.getMessage());
+            throw e;
+        }
     }
 
     @Transactional
     public void clearCart(int userId) {
-        int deletedCount = cartRepo.deleteByUserId(userId);
-        System.out.println("Cart cleared for user " + userId + ". Items deleted: " + deletedCount);
+        try {
+            int deletedCount = cartRepo.deleteByUserId(userId);
+            System.out.println("Cart cleared for user " + userId + ". Items deleted: " + deletedCount);
+        } catch (Exception e) {
+            System.err.println("Erreur clearCart: " + e.getMessage());
+            throw e;
+        }
     }
 
     @Transactional
@@ -90,10 +96,10 @@ public class CartService {
             deleteItem(userId, productId, size);
             return;
         }
-        
+
         CartItem item = cartRepo.findByUserIdAndProductIdAndSize(userId, productId, size)
                 .orElseThrow(() -> new RuntimeException("Item not found in cart"));
-        
+
         item.setQuantity(newQuantity);
         cartRepo.save(item);
     }

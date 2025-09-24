@@ -50,6 +50,7 @@ const SignIn = () => {
       token: token,
     };
     localStorage.setItem("user", JSON.stringify(storedUser));
+    localStorage.setItem("authToken", token);
     console.log("💾 Stocké dans localStorage :", storedUser);
     setUser(storedUser);
     // Redirection

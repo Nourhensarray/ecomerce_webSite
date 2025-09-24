@@ -24,6 +24,7 @@ const Header = () => {
   justifyContent: "center",
   marginLeft: "20px",
   marginRight: "20px",
+  
 },
 
     searchBox: {
@@ -33,6 +34,8 @@ const Header = () => {
       borderRadius: "5px",
       fontSize: "16px",
       outline: "none",
+      backgroundColor: "#fff", // très foncé
+     color: "#000",  
     },
     searchButton: {
       padding: "10px 20px",

@@ -48,7 +48,9 @@ return (
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
-        />
+          style={{ backgroundColor: "#fff",  padding: "10px", borderRadius: "5px", border: "1px solid #ccc" }}
+/>
+        
         <button type="submit" className="normal">S'inscrire</button>
       </form>
     </section>

@@ -64,7 +64,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/client/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/products/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/blogs/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/orders/**").permitAll() // accès public pour GET
+                        
                         .requestMatchers("/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/contact").permitAll()
 
@@ -82,7 +82,7 @@ public class SecurityConfig {
                         // ***
                         .requestMatchers(HttpMethod.PUT, "/api/orders/**").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/orders/**").permitAll()
-
+                        
                         // Toute autre requête nécessite authentification
                         .anyRequest().authenticated())
 

@@ -10,7 +10,8 @@ const CartProvider = ({ children }) => {
   const [cart, setCart] = useState(() => {
     try {
       const saved = localStorage.getItem("cart");
-      return saved ? JSON.parse(saved) : [];
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }
@@ -23,8 +24,9 @@ const CartProvider = ({ children }) => {
   /** Convertit un item local → DTO backend */
   const toDto = (item) => ({
     productId: item.productId,
-    quantity: item.quantity,
-    size: item.size,
+    quantity: item.quantity || 1,
+    size: item.size || "default",
+    unitPrice: item.unitPrice || item.priceFromDB || 0,
   });
 
   /** Recharge le panier depuis le backend */
@@ -33,11 +35,17 @@ const CartProvider = ({ children }) => {
     if (!token) return;
 
     try {
-      const res = await fetch(API, { headers: { Authorization: `Bearer ${token}` } });
-      if (!res.ok) throw new Error();
+      const res = await fetch(API, {
+        headers: {
+          "Authorization": `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+      });
+      if (!res.ok) throw new Error("Erreur serveur");
       const data = await res.json();
-      setCart(data);
-    } catch {
+      setCart(Array.isArray(data.cartItems) ? data.cartItems : []); // ✅ toujours un tableau
+    } catch (err) {
+      console.error(err);
       toast.error("Erreur lors du chargement du panier.");
     }
   };
@@ -53,107 +61,91 @@ const CartProvider = ({ children }) => {
   }, [cart]);
 
   /* ---------------- actions exposées ---------------- */
-
-  const addToCart = (item) => {
-  const user = JSON.parse(localStorage.getItem("user"));
-  const token = user?.token;
-
-  if (!token) {
-    toast.error("Vous devez vous connecter pour ajouter un produit.");
-    return false;
-  }
-
-  // Find if the item already exists in cart (by productId and size)
-  setCart(prev => {
-    const exists = prev.find(p => p.productId === item.productId && p.size === item.size);
-    if (exists) {
-      return prev.map(p =>
-        p.productId === item.productId && p.size === item.size
-          ? { ...p, quantity: p.quantity + item.quantity }
-          : p
-      );
+  const addToCart = async (item) => {
+    const token = getToken();
+    if (!token) {
+      toast.error("Vous devez vous connecter pour ajouter un produit.");
+      return false;
     }
-    return [...prev, item];
-  });
 
-  // ⚠️ Only send the correct structure expected by your backend DTO
-  const dto = {
-    productId: item.productId,
-    quantity: item.quantity,
-    size: item.size,
-    
-  };
-
-  fetch("http://localhost:8080/api/cart", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`
-    },
-    body: JSON.stringify(dto),
-  })
-    .then(res => {
-      if (!res.ok) throw new Error("Erreur lors de l'enregistrement");
-      return res.json();
-    })
-    
-    .catch(() => {
-      toast.error("Erreur lors de la synchronisation du panier.");
+    // Mise à jour locale (optimistic)
+    setCart((prev) => {
+      const arrayPrev = Array.isArray(prev) ? prev : []; // ✅ sécurisation
+      const exists = arrayPrev.find(
+        (p) => p.productId === item.productId && p.size === item.size
+      );
+      if (exists) {
+        return arrayPrev.map((p) =>
+          p.productId === item.productId && p.size === item.size
+            ? { ...p, quantity: p.quantity + (item.quantity || 1) }
+            : p
+        );
+      }
+      return [...arrayPrev, { ...item, quantity: item.quantity || 1 }];
     });
 
-  return true;
-};
+    // Envoi au backend
+    const dto = toDto(item);
 
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}`,
+        },
+        body: JSON.stringify(dto),
+      });
 
-  /** Supprime un article (all sizes distinctes) */
-  /** Supprime un article (clé = productId + size) localement + backend */
-const removeFromCart = async (productId, size) => {
-  const token = getToken();
-
-  /* ---------- 1. Optimistic update : on retire tout de suite l’item du state ---------- */
-  setCart(prev =>
-    prev.filter(p => !(p.productId === productId && p.size === size))
-  );
-
-  /* ---------- 2. Pas connecté → on s’arrête là (suppression uniquement locale) ---------- */
-  if (!token) return;
-
-  /* ---------- 3. Suppression côté serveur ---------- */
-  try {
-    const res = await fetch(
-      `${API}/${productId}/${encodeURIComponent(size)}`, // encodeURIComponent évite les problèmes d’URL
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
-      }
-    );
-
-    if (!res.ok) {
-      toast.error("Suppression refusée par le serveur.");
-      /* On se resynchronise pour remettre l’item si besoin */
+      if (!res.ok) throw new Error("Erreur serveur lors de l'ajout");
+      await fetchRemoteCart(); // resynchronisation
+      toast.success("Produit ajouté au panier.");
+      return true;
+    } catch (err) {
+      console.error(err);
+      toast.error("Erreur lors de la synchronisation du panier.");
       await fetchRemoteCart();
+      return false;
+    }
+  };
+
+  const removeFromCart = async (productId, size) => {
+    const token = getToken();
+    if (!token) {
+      toast.error("Vous devez vous connecter pour supprimer un produit.");
       return;
     }
 
-    /* (Facultatif) on recharge pour être certain d’avoir la même source de vérité */
-    await fetchRemoteCart();
-    toast.info("Produit supprimé du panier.");
-  } catch (err) {
-    toast.error("Erreur réseau, annulation de la suppression.");
-    /* On remet l’item dans le state si la requête a échoué */
-    await fetchRemoteCart();
-  }
-};
+    // Optimistic update
+    setCart((prev) => (Array.isArray(prev) ? prev.filter((p) => !(p.productId === productId && p.size === size)) : []));
 
+    try {
+      const res = await fetch(`${API}/${productId}/${encodeURIComponent(size)}`, {
+        method: "DELETE",
+        headers: {
+          "Authorization": `Bearer ${token}`,
+        },
+      });
 
-  /** Vide complètement le panier local + backend */
+      if (!res.ok) throw new Error("Suppression refusée par le serveur");
+      await fetchRemoteCart();
+      toast.info("Produit supprimé du panier.");
+    } catch (err) {
+      console.error(err);
+      toast.error("Erreur réseau, annulation de la suppression.");
+      await fetchRemoteCart();
+    }
+  };
+
   const clearCart = async () => {
     setCart([]);
     const token = getToken();
-    if (token) await fetchRemoteCart(); // selon ta logique backend (endpoint /clear à implémenter éventuellement)
+    if (token) {
+      // tu peux créer un endpoint /cart/clear pour vider côté backend
+      await fetchRemoteCart();
+    }
   };
 
-  /* ---------------- provider ---------------- */
   return (
     <CartContext.Provider
       value={{

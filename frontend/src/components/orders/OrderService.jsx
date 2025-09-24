@@ -19,11 +19,13 @@ const getAuthHeaders = () => {
 class OrderService {
   
   // Get all orders (admin only)
-  getAllOrders() {
-    return axios.get(API_BASE_URL, {
-      headers: getAuthHeaders()
-    });
-  }
+  // Get all orders (admin only)
+getAllOrders() {
+  return axios.get(`${API_BASE_URL}/admin`, {
+    headers: getAuthHeaders()
+  });
+}
+
 
   // Update order status - FIXED METHOD
   updateOrderStatus(orderId, currentStatus) {

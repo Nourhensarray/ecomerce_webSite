@@ -4,38 +4,61 @@ import "./orderList.css";
 
 const OrdersList = () => {
   const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   // Charger les commandes sauf "en attente"
   const fetchOrders = () => {
+    setLoading(true);
     OrderService.getAllOrders()
-      .then((res) => setOrders(res.data))
-      .catch((err) => console.error("Erreur chargement commandes :", err));
+      .then((res) => {
+        console.log("📦 Réponse API :", res.data);
+        // S'assurer que c'est bien un tableau
+        setOrders(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch((err) => {
+        console.error("❌ Erreur chargement commandes :", err);
+        setOrders([]);
+      })
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     fetchOrders();
   }, []);
 
-  const handleStatusUpdate = (orderId, currentStatus) => {
-    OrderService.updateOrderStatus(orderId, currentStatus)
-      .then(() => {
-        fetchOrders(); // recharger la liste
-      })
-      .catch((err) => {
-        alert("Erreur mise à jour : " + err);
-      });
-  };
+const handleStatusUpdate = (orderId, currentStatus) => {
+  OrderService.updateOrderStatus(orderId, currentStatus)
+    .then(() => {
+      // mettre à jour localement le state
+      setOrders((prevOrders) =>
+        prevOrders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status:
+                  currentStatus === "confirmée"
+                    ? "livrée"
+                    : "en retour",
+                updatedAt: new Date().toISOString(),
+              }
+            : o
+        )
+      );
+    })
+    .catch((err) => {
+      alert("Erreur mise à jour : " + (err.response?.data?.error || err));
+    });
+};
+
 
   return (
     <div className="orders-container">
       <div className="orders-content">
-        {/* Header */}
         <div className="orders-header">
           <h1 className="orders-title">Liste des Commandes</h1>
           <p className="orders-subtitle">Gérez vos commandes (hors en attente)</p>
         </div>
 
-        {/* Search Bar */}
         <div className="orders-search-bar">
           <div className="search-container">
             <div className="search-input-container">
@@ -51,7 +74,6 @@ const OrdersList = () => {
           </div>
         </div>
 
-        {/* Orders Table */}
         <div className="orders-table-container">
           {orders.length === 0 ? (
             <div className="empty-state">
@@ -79,29 +101,20 @@ const OrdersList = () => {
                     <td>
                       <div className="client-cell">
                         <div className="client-avatar">
-                          {order.userId
-                            ? order.userId.toString().charAt(0)
-                            : "?"}
+                          {order.userId ? order.userId.toString().charAt(0) : "?"}
                         </div>
                         <div className="client-info">
                           <div className="client-name">
-                            {order.userId
-                              ? `Client #${order.userId}`
-                              : "Utilisateur inconnu"}
+                            {order.user?.name ?? `Client #${order.userId ?? "—"}`}
                           </div>
-                          <div className="client-id">
-                            ID: {order.userId ?? "—"}
-                          </div>
+                          <div className="client-id">ID: {order.userId ?? "—"}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="amount-cell">{order.totalAmount} TND</td>
+                    <td className="amount-cell">{order.totalAmount ?? order.total} TND</td>
                     <td>
                       <span
-                        className={`status-badge status-${order.status.replace(
-                          " ",
-                          "-"
-                        )}`}
+                        className={`status-badge status-${order.status.replace(" ", "-")}`}
                       >
                         {order.status}
                       </span>
@@ -113,18 +126,18 @@ const OrdersList = () => {
                     </td>
                     <td>
                       <div className="action-cell">
-                        {(order.status === "confirmée" ||
-                          order.status === "livrée") && (
+                        {(order.status === "confirmée" || order.status === "livrée") && (
                           <button
+                            type="button"  // ✅ empêche le comportement submit par défaut
                             className="action-button"
-                            onClick={() =>
-                              handleStatusUpdate(order.id, order.status)
-                            }
+                            onClick={(e) => {
+                              e.preventDefault(); // ✅ bloque le refresh
+                              handleStatusUpdate(order.id, order.status);
+                            }}
                           >
-                            {order.status === "confirmée"
-                              ? "Passer à livrée"
-                              : "Passer à en retour"}
+                            {order.status === "confirmée" ? "Passer à livrée" : "Passer à en retour"}
                           </button>
+
                         )}
                       </div>
                     </td>

@@ -1,7 +1,7 @@
-package com.example.demo.model; // ← dossier dédié conseillé
+package com.example.demo.model;
 
-import com.example.demo.service.TokenBlacklistService;
 import com.example.demo.repository.sign_inRepository;
+import com.example.demo.service.TokenBlacklistService;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @Autowired
     private JwtUtil jwtUtil;
+
     @Autowired
     private sign_inRepository clientRepo;
 
@@ -32,8 +33,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
-            @NonNull HttpServletResponse response,
-            @NonNull FilterChain filterChain)
+                                    @NonNull HttpServletResponse response,
+                                    @NonNull FilterChain filterChain)
             throws ServletException, IOException {
 
         String path = request.getServletPath();
@@ -44,50 +45,45 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 || path.startsWith("/api/blogs")
                 || path.startsWith("/api/contact")
                 || path.startsWith("/api/client")
-                || path.startsWith("/api/admin/orders")) {
-            // <-- ajoute ici /api/orders
-            System.out.println("[JWT] Public route bypassed: " + path);
+                ) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String authHeader = request.getHeader("Authorization");
-        System.out.println("Authorization header = " + authHeader);
 
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
 
             try {
-
                 String email = jwtUtil.extractUsername(token);
-                System.out.println("Email from JWT = " + email);
 
                 if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-                    client user = clientRepo.findByEmail(email).orElse(null);
-                    if (user == null) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "User not found");
+                    var userOpt = clientRepo.findByEmail(email);
+
+                    if (userOpt.isEmpty() || !jwtUtil.validateToken(token, email) || blacklistService.isBlacklisted(token)) {
+                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token invalide ou utilisateur introuvable");
                         return;
                     }
 
-                    if (!jwtUtil.validateToken(token, email)) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token");
-                        return;
-                    }
+                    var user = userOpt.get();
+                    List<SimpleGrantedAuthority> authorities = List.of(new SimpleGrantedAuthority("ROLE_CLIENT"));
 
-                    if (blacklistService.isBlacklisted(token)) {
-                        response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token revoked");
-                        return;
-                    }
+                    UsernamePasswordAuthenticationToken authToken =
+    new UsernamePasswordAuthenticationToken(user, null, authorities);
+SecurityContextHolder.getContext().setAuthentication(authToken);
 
-                    List<SimpleGrantedAuthority> auths = List.of(new SimpleGrantedAuthority("ROLE_CLIENT"));
-                    UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(email, null,
-                            auths);
-                    auth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                    SecurityContextHolder.getContext().setAuthentication(auth);
+
                 }
 
             } catch (JwtException | IllegalArgumentException ex) {
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid JWT");
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "JWT invalide");
+                return;
+            }
+        } else {
+            // Endpoint sécurisé sans token
+            if (!path.startsWith("/api/public") && !path.startsWith("/api/cart")) {
+                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Authorization header manquant");
                 return;
             }
         }

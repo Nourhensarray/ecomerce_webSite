@@ -11,12 +11,11 @@ import java.util.Date;
 public class JwtUtil {
 
     private static final String SECRET_KEY = "my_super_secret_key_that_should_be_at_least_32_chars";
-    private static final long EXPIRATION_TIME = 86400000; // 1 day in ms
+    private static final long EXPIRATION_TIME = 86400000; // 1 jour en ms
 
-    // Generate the signing key once and reuse
     private final Key key = Keys.hmacShaKeyFor(SECRET_KEY.getBytes());
 
-    // ✅ Create JWT token
+    // Générer le token
     public String generateToken(String email) {
         return Jwts.builder()
                 .setSubject(email)
@@ -26,26 +25,20 @@ public class JwtUtil {
                 .compact();
     }
 
-    // ✅ Extract email from token
-    public String getEmailFromToken(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(key)
-                .build()
-                .parseClaimsJws(token)
-                .getBody()
-                .getSubject();
-    }
-
+    // Extraire le mail du token
     public String extractUsername(String token) {
-        return parseClaims(token).getSubject();
+        try {
+            return parseClaims(token).getSubject();
+        } catch (JwtException ex) {
+            return null;
+        }
     }
 
     public boolean validateToken(String token, String email) {
         try {
             Claims claims = parseClaims(token);
-            return email.equals(claims.getSubject()) && !isTokenExpired(claims);
+            return email.equals(claims.getSubject()) && !claims.getExpiration().before(new Date());
         } catch (JwtException | IllegalArgumentException ex) {
-            // token invalide ou signature incorrecte
             return false;
         }
     }
@@ -56,9 +49,5 @@ public class JwtUtil {
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
-    }
-
-    private boolean isTokenExpired(Claims claims) {
-        return claims.getExpiration().before(new Date());
     }
 }

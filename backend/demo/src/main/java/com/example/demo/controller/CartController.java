@@ -1,25 +1,15 @@
 package com.example.demo.controller;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
-// Removed lombok import - using manual constructor instead
-
-// Removed CartItemDto import
-import com.example.demo.model.CartItem;
-import com.example.demo.model.CartService;
-import com.example.demo.model.Order;
-import com.example.demo.model.OrderItem;
-import com.example.demo.model.client;
-import com.example.demo.model.Product;
+import com.example.demo.model.*;
 import com.example.demo.repository.ClientRepository;
 import com.example.demo.repository.ProductRepository;
 import com.example.demo.repository.OrderRepository;
@@ -36,12 +26,11 @@ public class CartController {
     private final ProductRepository productRepository;
     private final OrderRepository orderRepository;
 
-    // Manual constructor to replace @RequiredArgsConstructor
     public CartController(CartService cartService,
-            UserService userService,
-            ClientRepository clientRepository,
-            ProductRepository productRepository,
-            OrderRepository orderRepository) {
+                          UserService userService,
+                          ClientRepository clientRepository,
+                          ProductRepository productRepository,
+                          OrderRepository orderRepository) {
         this.cartService = cartService;
         this.userService = userService;
         this.clientRepository = clientRepository;
@@ -49,140 +38,162 @@ public class CartController {
         this.orderRepository = orderRepository;
     }
 
-    // Ajouter un produit au panier
+    // ---------- Ajouter un produit au panier ----------
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> saveCartItem(@RequestBody Map<String, Object> cartData,
-            Authentication auth) {
+                                          Authentication auth) {
         try {
-            String email = auth.getName();
-            Integer userId = userService.findUserIdByEmail(email);
+            if (auth == null || !auth.isAuthenticated())
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur non authentifié");
 
-            // Extract data from Map
-            Long productId = Long.valueOf(cartData.get("productId").toString());
-            Integer quantity = Integer.valueOf(cartData.get("quantity").toString());
+            client user = (client) auth.getPrincipal();
+            if (user == null)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable");
+
+            Integer userId = user.getid();
+
+            Long productId = cartData.get("productId") != null ? Long.valueOf(cartData.get("productId").toString()) : null;
+            Integer quantity = cartData.get("quantity") != null ? Integer.valueOf(cartData.get("quantity").toString()) : null;
             String size = cartData.get("size") != null ? cartData.get("size").toString() : null;
-            Double unitPrice = Double.valueOf(cartData.get("unitPrice").toString());
+            Double unitPrice = cartData.get("unitPrice") != null ? Double.valueOf(cartData.get("unitPrice").toString()) : null;
+
+            if (productId == null || quantity == null || unitPrice == null)
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Données du produit manquantes");
 
             CartItem saved = cartService.addOrUpdate(userId, productId, quantity, size, unitPrice);
-            return ResponseEntity.ok(saved);
+            return ResponseEntity.ok(Map.of("message", "Produit ajouté au panier", "cartItem", saved));
+
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body("Erreur lors de l'ajout au panier: " + e.getMessage());
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Erreur serveur lors de l'ajout au panier", "error", e.getMessage()));
         }
     }
 
-    // Obtenir le panier de l'utilisateur connecté
+    // ---------- Obtenir le panier ----------
     @GetMapping
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<List<CartItem>> getCart(Authentication auth) {
-        if (auth == null || !auth.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+    public ResponseEntity<?> getCart(Authentication auth) {
+        try {
+            if (auth == null || !auth.isAuthenticated())
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur non authentifié");
+
+            client user = (client) auth.getPrincipal();
+            if (user == null)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable");
+
+            List<CartItem> items = cartService.getCart(user.getid());
+            return ResponseEntity.ok(Map.of("cartItems", items));
+
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Erreur serveur lors de la récupération du panier", "error", e.getMessage()));
         }
-        Integer userId = userService.findUserIdByEmail(auth.getName());
-        return ResponseEntity.ok(cartService.getCart(userId));
     }
 
-    // Supprimer un produit du panier
+    // ---------- Supprimer un produit du panier ----------
     @DeleteMapping("/{productId}/{size}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> deleteCartItem(@PathVariable Long productId,
-            @PathVariable String size,
-            Authentication auth) {
-        Integer userId = userService.findUserIdByEmail(auth.getName());
-        cartService.deleteItem(userId, productId, size);
-        return ResponseEntity.ok().build();
+                                            @PathVariable String size,
+                                            Authentication auth) {
+        try {
+            if (auth == null || !auth.isAuthenticated())
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur non authentifié");
+
+            client user = (client) auth.getPrincipal();
+            if (user == null)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable");
+
+            cartService.deleteItem(user.getid(), productId, size);
+            return ResponseEntity.ok(Map.of("message", "Produit supprimé du panier"));
+
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Erreur serveur lors de la suppression du panier", "error", e.getMessage()));
+        }
     }
 
-    // Valider les items du panier
+    // ---------- Validation du panier ----------
     @PostMapping("/validate-cart")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> validateCart(Authentication authentication) {
+    public ResponseEntity<?> validateCart(Authentication auth) {
+        try {
+            if (auth == null || !auth.isAuthenticated())
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur non authentifié");
 
-        // 1. Vérification authentification
-        if (authentication == null || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
-        String email = authentication.getName();
-        Integer userId = userService.findUserIdByEmail(email);
+            client user = (client) auth.getPrincipal();
+            if (user == null)
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable");
 
-        // 2. Récupérer panier réel
-        List<CartItem> realCartItems = cartService.getCart(userId);
-        System.out.println("=== Contenu du panier ===");
-        realCartItems.forEach(item -> {
-            System.out.println("productId: " + item.getProductId() +
-                    ", quantity: " + item.getQuantity() +
-                    ", size: " + item.getSize() +
-                    ", unitPrice: " + item.getUnitPrice());
-        });
-        System.out.println("========================");
-        if (realCartItems.isEmpty()) {
-            return ResponseEntity.badRequest().body("Votre panier est vide.");
-        }
+            Integer userId = user.getid();
+            List<CartItem> cartItems = cartService.getCart(userId);
 
-        // 3. Vérifier existence utilisateur
-        Optional<client> userOpt = clientRepository.findById(userId);
-        if (userOpt.isEmpty()) {
-            return ResponseEntity.badRequest().body("Utilisateur introuvable.");
-        }
-        client user = userOpt.get();
+            if (cartItems.isEmpty())
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                        .body(Map.of("message", "Panier vide"));
 
-        // 4. Validation stock + création order + calcul total
-        double total = 0.0;
-        List<OrderItem> orderItems = new ArrayList<>();
+            List<OrderItem> orderItems = new ArrayList<>();
+            double total = 0.0;
 
-        for (CartItem cartItem : realCartItems) {
-            Optional<Product> productOpt = productRepository.findById(cartItem.getProductId());
-            if (productOpt.isEmpty()) {
-                return ResponseEntity.badRequest().body(
-                        Map.of("error", "Produit introuvable (id=" + cartItem.getProductId() + ")"));
-            }
-            Product product = productOpt.get();
+            for (CartItem cartItem : cartItems) {
+                Product product = productRepository.findById(cartItem.getProductId())
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.BAD_REQUEST, "Produit introuvable id=" + cartItem.getProductId()));
 
-            if (product.getQtedispo() < cartItem.getQuantity()) {
-                return ResponseEntity.badRequest().body(
-                        Map.of("error", "Stock insuffisant pour " + product.getName()));
-            }
-            if (cartItem.getSize() == null || cartItem.getSize().isBlank()) {
-                return ResponseEntity.badRequest().body(
-                        Map.of("error", "La taille doit être définie"));
+                if (cartItem.getSize() == null || cartItem.getSize().isBlank())
+                    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                            .body(Map.of("message", "Taille non définie pour " + product.getName()));
+
+                if (product.getQtedispo() < cartItem.getQuantity())
+                    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                            .body(Map.of("message", "Stock insuffisant pour " + product.getName()));
+
+                OrderItem oi = new OrderItem();
+                oi.setProduct(product);
+                oi.setQuantity(cartItem.getQuantity());
+                oi.setUnitPrice(cartItem.getUnitPrice());
+                orderItems.add(oi);
+
+                total += cartItem.getQuantity() * cartItem.getUnitPrice();
             }
 
-            OrderItem oi = new OrderItem();
-            oi.setProduct(product);
-            oi.setQuantity(cartItem.getQuantity());
-            oi.setUnitPrice(cartItem.getUnitPrice()); // Utiliser le prix dans le panier (stocké)
+            Order order = new Order();
+            order.setUser(user);
+            order.setTotalAmount(total);
+            order.setOrderItems(orderItems);
+            order.setBillingAddress(user.getAddress());
+            order.setShippingAddress(user.getAddress());
+            orderItems.forEach(oi -> oi.setOrder(order));
 
-            orderItems.add(oi);
-            total += cartItem.getUnitPrice() * cartItem.getQuantity();
-        }
-
-        Order order = new Order();
-        order.setUser(user);
-        order.setTotalAmount(total);
-        order.setOrderItems(orderItems);
-        order.setBillingAddress(user.getAddress());
-        order.setShippingAddress(user.getAddress());
-
-        orderItems.forEach(oi -> oi.setOrder(order));
-
-        // Mettre à jour le stock des produits
-        for (CartItem cartItem : realCartItems) {
-            Optional<Product> productOpt = productRepository.findById(cartItem.getProductId());
-            if (productOpt.isPresent()) {
-                Product product = productOpt.get();
-                product.setQtedispo(product.getQtedispo() - cartItem.getQuantity());
-                productRepository.save(product);
+            // Mise à jour du stock
+            for (CartItem ci : cartItems) {
+                productRepository.findById(ci.getProductId()).ifPresent(p -> {
+                    p.setQtedispo(p.getQtedispo() - ci.getQuantity());
+                    productRepository.save(p);
+                });
             }
+
+            orderRepository.save(order);
+            cartService.clearCart(userId);
+
+            return ResponseEntity.ok(Map.of("message", "Panier validé", "orderId", order.getId()));
+
+        } catch (ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", e.getReason()));
+        } catch (Exception e) {
+            e.printStackTrace();
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("message", "Erreur serveur lors de la validation du panier", "error", e.getMessage()));
         }
-
-        orderRepository.save(order); // Sauvegarde la commande et les items
-
-        // Vider le panier après validation réussie
-        cartService.clearCart(userId);
-
-        // 5. Retourner la confirmation
-        return ResponseEntity.ok(Map.of(
-                "message", "Panier validé !",
-                "orderId", order.getId()));
     }
 }
